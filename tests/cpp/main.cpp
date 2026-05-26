@@ -13,28 +13,28 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#include <auxid/auxid.hpp>
-
-#include <auxid/utils/test.hpp>
-
 #include <iostream>
+
+#include <auxid/macros.hpp>
+
+import auxid;
+import auxid.test;
 
 using namespace au;
 
-int main(int agrc, char *argv[])
+namespace iausb_test
 {
-  struct ThreadInitGuard
-  {
-    ThreadInitGuard()
-    {
-      auxid::initialize_main_thread();
-    }
+  auto ensure_tests_registered() -> void;
+}
 
-    ~ThreadInitGuard()
-    {
-      auxid::terminate_main_thread();
-    }
-  } _thread_init_guard;
+int main(int argc, char *argv[])
+{
+  AU_UNUSED(argc);
+  AU_UNUSED(argv);
+
+  iausb_test::ensure_tests_registered();
+
+  auxid::MainThreadGuard _main_thread_guard;
 
   std::cout << console::GREEN << "\n================================\n";
   std::cout << "   iausb - Unit Test Suite\n";

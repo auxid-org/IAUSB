@@ -5,14 +5,13 @@ add_library(iausb STATIC
     cpp/connection.cpp
 )
 
-target_include_directories(iausb PUBLIC
-    $<BUILD_INTERFACE:${iausb_ROOT}/include>
-    $<INSTALL_INTERFACE:include>
+target_sources(iausb
+    PUBLIC FILE_SET iausb_modules TYPE CXX_MODULES
+        BASE_DIRS "${CMAKE_CURRENT_LIST_DIR}/modules"
+        FILES "${CMAKE_CURRENT_LIST_DIR}/modules/iausb.cppm"
 )
-target_include_directories(iausb PRIVATE hpp)
 
 target_link_libraries(iausb PUBLIC libauxid)
-target_link_libraries(iausb PRIVATE 
-    usb-1.0    
-    auxid_platform_standard
-)
+target_link_libraries(iausb PRIVATE usb-1.0)
+
+set_target_properties(iausb PROPERTIES CXX_SCAN_FOR_MODULES ON)

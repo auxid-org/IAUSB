@@ -10,7 +10,18 @@
   </p>
 </div>
 
-IAUSB is a USB library for C++. It is built on top of libusb and supports compilation with native MSVC and Clang. It leverages the Auxid platform for memory management and error handling.
+> [!NOTE]
+> New Module API
+>
+> IAUSB has been migrated to a module-only API.
+>
+> If you're a current license holder, you should have received an email from IASoft detailing the changes, alongside a full migration guide, a repository link for header-only API security updates and a rationale for this decision.
+>
+> If you have (or previously held) a license to this library but didn't recieve the email, please raise a support ticket through IASoft Client Dashboard!
+
+IAUSB is a USB library for C++. It is built on top of libusb and supports compilation with native MSVC and Clang. It leverages the [Auxid](https://github.com/I-A-S/Auxid) platform (C++23 modules) for memory management and error handling.
+
+**Requirements:** CMake 3.28+, C++23, and a supported Auxid compiler (Clang, MSVC, or GCC 15.2+). The public API is **modules-only** — use `import iausb;` (no headers).
 
 ### Core features
 
@@ -43,7 +54,11 @@ target_link_libraries(your_target PRIVATE iausb)
 Here is a simple example demonstrating how to find a device (e.g., an Altera USB-Blaster), open a connection, and perform a bulk write:
 
 ```cpp
-#include <iausb/iausb.hpp>
+#include <utility>
+
+#include <auxid/macros.hpp>
+
+import iausb;
 
 using namespace au;
 
@@ -59,23 +74,26 @@ auto app_main() -> Result<void>
   AU_TRY_VAR(connection, iausb::open_device(blaster_device, 0));
 
   // 4. Perform a bulk write to endpoint 0x02
-  AU_TRY_DISCARD(iausb::write(connection, 0x02, {1 << 5}));
+  static const u8 write_data[] = {static_cast<u8>(1 << 5)};
+  AU_TRY_DISCARD(iausb::write(connection, 0x02, Span<const u8>(write_data)));
 
   return {};
 }
 
 int main(int argc, char *argv[])
 {
-  // Initialize the Auxid platform main thread
+  AU_UNUSED(argc);
+  AU_UNUSED(argv);
+
   auxid::MainThreadGuard _main_thread_guard;
-  
+
   const auto result = app_main();
   if (!result)
   {
-    auxid::get_thread_logger().error("Application failed with error: %s", result.error().c_str());
+    auxid::get_thread_logger().error("Application failed with error: {}", result.error());
     return 1;
   }
-  
+
   return 0;
 }
 ```

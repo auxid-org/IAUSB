@@ -87,12 +87,12 @@
       }
     },
     {
-      "name": "iausb-x64-windows-cross",
-      "displayName": "iausb Windows x64 (Clang Cross Linux Host)",
-      "inherits": "x64-windows-cross",
+      "name": "iausb-x64-windows-mingw-gcc",
+      "displayName": "iausb Windows x64 (MinGW GCC Cross)",
+      "inherits": "x64-windows-mingw-gcc",
       "binaryDir": "${sourceDir}/out/build/${presetName}",
       "cacheVariables": {
-        "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/libauxid/cmake/toolchains/x64-windows-cross-clang.cmake"
+        "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/libauxid/cmake/toolchains/x64-windows-mingw-gcc.cmake"
       }
     }
   ],
@@ -134,8 +134,8 @@
       "configurePreset": "iausb-wasm32-emscripten"
     },
     {
-      "name": "iausb-x64-windows-cross",
-      "configurePreset": "iausb-x64-windows-cross"
+      "name": "iausb-x64-windows-mingw-gcc",
+      "configurePreset": "iausb-x64-windows-mingw-gcc"
     }
   ],
   "testPresets": [
@@ -158,7 +158,7 @@
     {
       "name": "iausb-x64-windows-clang",
       "configurePreset": "iausb-x64-windows-clang",
-      "configuration": "Release",
+      "configuration": "Debug",
       "output": {
         "outputOnFailure": true
       }

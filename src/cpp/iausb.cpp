@@ -7,18 +7,24 @@
 // A copy of this license is included in the LICENSE file at the root of this project,
 // and is also available at <https://polyformproject.org/licenses/noncommercial/1.0.0>.
 
-#include <iausb_context.hpp>
-#include <iausb_device.hpp>
-#include <iausb_connection.hpp>
+module;
 
+#include <cassert>
 #include <regex>
+#include <utility>
+
+#include <auxid/macros.hpp>
+
+#include <libusb.h>
+
+module iausb;
 
 namespace iausb
 {
   auto create_context() -> Result<Context>
   {
     HeapAllocator alloc;
-    void *mem = alloc.alloc(sizeof(Context_T), alignof(Context_T));
+    void *mem = alloc.try_alloc(sizeof(Context_T), alignof(Context_T));
     if (!mem)
       return fail("failed to allocate context");
 
@@ -49,7 +55,7 @@ namespace iausb
     HeapAllocator alloc;
     for (ssize_t i = 0; i < device_count; ++i)
     {
-      void *mem = alloc.alloc(sizeof(Device_T), alignof(Device_T));
+      void *mem = alloc.try_alloc(sizeof(Device_T), alignof(Device_T));
       if (!mem)
       {
         libusb_free_device_list(device_list, 0);
@@ -107,8 +113,8 @@ namespace iausb
       }
     }
 
-    return fail("Failed to find a device matching '%s' and '%s'", manufacturer_regex_pattern.c_str(),
-                product_regex_pattern.c_str());
+    return fail("Failed to find a device matching '{}' and '{}'", manufacturer_regex_pattern,
+                product_regex_pattern);
   }
 
   auto get_device_info(const Device &device) -> Result<DeviceInfo>
@@ -168,7 +174,7 @@ namespace iausb
     }
 
     HeapAllocator alloc;
-    void *mem = alloc.alloc(sizeof(Connection_T), alignof(Connection_T));
+    void *mem = alloc.try_alloc(sizeof(Connection_T), alignof(Connection_T));
     if (!mem)
     {
       libusb_release_interface(handle, interface);

@@ -1,49 +1,60 @@
-#include <iausb/iausb.hpp>
-#include <auxid/utils/test.hpp>
+import iausb;
+import auxid.test;
 
 using namespace au;
 
-AUT_BEGIN_BLOCK(iausb, basic_tests)
-
-auto test_create_context() -> bool
+namespace iausb_test
 {
-  auto ctx_result = iausb::create_context();
-  AUT_CHECK(ctx_result.is_ok());
+  struct IausbBasicBlock final : test::Block
+  {
+    [[nodiscard]] auto get_name() const -> const char * override
+    {
+      return "iausb::basic_tests";
+    }
 
-  AUT_CHECK(ctx_result.unwrap() != nullptr);
+    auto declare_tests() -> void override
+    {
+      add_test("create_context", [this] { return create_context(); });
+      add_test("list_devices", [this] { return list_devices(); });
+      add_test("find_device_not_found", [this] { return find_device_not_found(); });
+    }
 
-  return true;
-}
+    auto create_context() -> bool
+    {
+      auto ctx_result = iausb::create_context();
+      if (!check(ctx_result.is_ok(), "create_context().is_ok()"))
+        return false;
+      return check(static_cast<bool>(ctx_result.unwrap()), "create_context().unwrap() is non-null");
+    }
 
-auto test_list_devices() -> bool
-{
-  auto ctx_result = iausb::create_context();
-  AUT_CHECK(ctx_result.is_ok());
+    auto list_devices() -> bool
+    {
+      auto ctx_result = iausb::create_context();
+      if (!check(ctx_result.is_ok(), "create_context().is_ok()"))
+        return false;
 
-  auto devices_result = iausb::list_devices(ctx_result.unwrap());
-  AUT_CHECK(devices_result.is_ok());
+      auto devices_result = iausb::list_devices(ctx_result.unwrap());
+      return check(devices_result.is_ok(), "list_devices().is_ok()");
+    }
 
-  return true;
-}
+    auto find_device_not_found() -> bool
+    {
+      auto ctx_result = iausb::create_context();
+      if (!check(ctx_result.is_ok(), "create_context().is_ok()"))
+        return false;
 
-auto test_find_device_not_found() -> bool
-{
-  auto ctx_result = iausb::create_context();
-  AUT_CHECK(ctx_result.is_ok());
+      auto device_result =
+          iausb::find_device(ctx_result.unwrap(), "NonExistentManufacturerXYZ", "NonExistentProductABC");
+      return check(device_result.is_err(), "find_device(nonexistent).is_err()");
+    }
+  };
 
-  // Try to find a nonexistent device, should return an error
-  auto device_result = iausb::find_device(ctx_result.unwrap(), "NonExistentManufacturerXYZ", "NonExistentProductABC");
-  AUT_CHECK(device_result.is_err());
-
-  return true;
-}
-
-AUT_BEGIN_TEST_LIST()
-AUT_ADD_TEST(test_create_context);
-AUT_ADD_TEST(test_list_devices);
-AUT_ADD_TEST(test_find_device_not_found);
-AUT_END_TEST_LIST()
-
-AUT_END_BLOCK()
-
-AUT_REGISTER_ENTRY(iausb, basic_tests);
+  auto ensure_tests_registered() -> void
+  {
+    static const bool once = [] {
+      test::register_test_block(&test::invoke_test_block<IausbBasicBlock>);
+      return true;
+    }();
+    (void)once;
+  }
+} // namespace iausb_test
