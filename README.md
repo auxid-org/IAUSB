@@ -3,7 +3,7 @@
   <br/>
 
   <img src="https://img.shields.io/badge/platform-Win64 | Linux-darkred.svg" alt="Platform"/>
-  <img src="https://img.shields.io/badge/compiler-MSVC | Clang-darkgreen.svg" alt="Compiler"/>
+  <img src="https://img.shields.io/badge/compiler-MSVC | Clang | GCC-darkgreen.svg" alt="Compiler"/>
 
   <p style="padding-top: 0.2rem;">
     <b>IAUSB: USB Library for C++</b>

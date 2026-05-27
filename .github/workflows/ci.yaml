@@ -23,7 +23,6 @@ jobs:
           submodules: recursive
 
       - name: Install Clang 20
-        if: matrix.target == 'x64-linux'
         run: |
           wget https://apt.llvm.org/llvm.sh
           chmod +x llvm.sh
