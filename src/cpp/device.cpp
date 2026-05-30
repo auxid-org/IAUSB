@@ -13,10 +13,17 @@ module;
 
 #include <libusb.h>
 
+/**
+ * @file device.cpp
+ * @brief libusb device reference cleanup.
+ */
+
 module iausb;
 
 namespace iausb
 {
+  /** @cond INTERNAL */
+  /** @brief Decrements the libusb device reference count and frees storage. */
   auto __internal_destory_device(HeapAllocator *allocator, Device_T *device) -> void
   {
     if (!device)
@@ -33,4 +40,6 @@ namespace iausb
     device->~Device_T();
     allocator->free(device, sizeof(Device_T), alignof(Device_T));
   }
+  /** @endcond */
 } // namespace iausb
+

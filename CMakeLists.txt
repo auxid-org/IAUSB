@@ -42,3 +42,5 @@ endif()
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/sandbox")
     add_subdirectory(sandbox)
 endif()
+
+include(cmake/docs.cmake)

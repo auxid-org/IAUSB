@@ -96,6 +96,10 @@ int main(int argc, char *argv[])
 }
 ```
 
+## Documentation
+
+Find the documentation at [https://docs.iasoft.dev/iausb](https://docs.iasoft.dev/iausb)
+
 ## License
 
 Copyright © 2026 IASoft (PVT) LTD. Licensed under the [PolyForm Noncommercial License 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0).

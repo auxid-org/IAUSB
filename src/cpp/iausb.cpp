@@ -17,10 +17,16 @@ module;
 
 #include <libusb.h>
 
+/**
+ * @file iausb.cpp
+ * @brief Public API implementations for device discovery, connection, and bulk I/O.
+ */
+
 module iausb;
 
 namespace iausb
 {
+  /** @brief Creates and initializes a libusb context. */
   auto create_context() -> Result<Context>
   {
     HeapAllocator alloc;
@@ -40,6 +46,11 @@ namespace iausb
     return Box<Context_T, Deleter_Context_T<HeapAllocator>>{context, Deleter_Context_T<HeapAllocator>{alloc}};
   }
 
+  /**
+   * @brief Enumerates all attached USB devices.
+   *
+   * Each returned device owns a reference obtained from libusb_get_device_list.
+   */
   auto list_devices(Context &ctx) -> Result<Vec<Device>>
   {
     libusb_device **device_list = nullptr;
@@ -70,6 +81,14 @@ namespace iausb
     return devices;
   }
 
+  /**
+   * @brief Finds the first device whose metadata matches both regex patterns.
+   *
+   * @details
+   * Iterates devices from list_devices and skips any device whose string
+   * descriptors cannot be read. Matching uses `std::regex_search` against the
+   * manufacturer and product strings. An empty pattern disables filtering for that field.
+   */
   auto find_device(Context &ctx, const String &manufacturer_regex_pattern, const String &product_regex_pattern)
       -> Result<Device>
   {
@@ -117,6 +136,14 @@ namespace iausb
                 product_regex_pattern);
   }
 
+  /**
+   * @brief Reads USB descriptors and string metadata from a device.
+   *
+   * @details
+   * Opens the device temporarily to read ASCII string descriptors. If the device
+   * cannot be opened, string fields remain empty but bus, address, and IDs are still
+   * populated from the device descriptor.
+   */
   auto get_device_info(const Device &device) -> Result<DeviceInfo>
   {
     static const auto get_string_descriptor_ascii = [](libusb_device_handle *handle, u8 string_index) -> String {
@@ -152,6 +179,14 @@ namespace iausb
     return info;
   }
 
+  /**
+   * @brief Opens a device, detaches an active kernel driver if needed, and claims an interface.
+   *
+   * @details
+   * When libusb_kernel_driver_active reports a driver on the requested interface,
+   * libusb_detach_kernel_driver is called before libusb_claim_interface. Failure at
+   * any step closes the handle and returns an error.
+   */
   auto open_device(const Device &device, u16 interface) -> Result<Connection>
   {
     libusb_device_handle *handle = nullptr;
@@ -186,6 +221,12 @@ namespace iausb
                                                                   Deleter_Connection_T<HeapAllocator>{alloc}};
   }
 
+  /**
+   * @brief Performs a synchronous bulk OUT transfer.
+   *
+   * @details Returns an error when libusb reports a non-zero status or when fewer bytes
+   * than requested were transferred.
+   */
   auto write(Connection &connection, u16 endpoint, Span<const u8> data, i32 timeout) -> Result<void>
   {
     i32 transferred = 0;
@@ -196,6 +237,12 @@ namespace iausb
     return {};
   }
 
+  /**
+   * @brief Performs a synchronous bulk IN transfer.
+   *
+   * @details Resizes the returned buffer to the number of bytes actually received.
+   * Returns an error when libusb reports a non-zero status or an invalid transfer count.
+   */
   auto read(Connection &connection, u16 endpoint, i32 max_length, i32 timeout) -> Result<Vec<u8>>
   {
     Vec<u8> data;
@@ -213,3 +260,4 @@ namespace iausb
     return data;
   }
 } // namespace iausb
+

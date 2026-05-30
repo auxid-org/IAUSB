@@ -6,3 +6,8 @@ out/
 sandbox/
 
 compile_commands.json
+
+# MkDocs + mkdoxy generated output
+docs/docs/api/
+docs/site/
+docs/site/assets/.doxy/

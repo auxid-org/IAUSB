@@ -13,10 +13,17 @@ module;
 
 #include <libusb.h>
 
+/**
+ * @file context.cpp
+ * @brief libusb context initialization and teardown.
+ */
+
 module iausb;
 
 namespace iausb
 {
+  /** @cond INTERNAL */
+  /** @brief Initializes the underlying libusb context. */
   auto Context_T::initialize() -> Result<void>
   {
     assert(!libusb_ctx);
@@ -28,6 +35,7 @@ namespace iausb
     return {};
   }
 
+  /** @brief Releases libusb resources and frees context storage. */
   auto __internal_destory_context(HeapAllocator *allocator, Context_T *context) -> void
   {
     if (!context)
@@ -44,4 +52,6 @@ namespace iausb
     context->~Context_T();
     allocator->free(context, sizeof(Context_T), alignof(Context_T));
   }
+  /** @endcond */
 } // namespace iausb
+

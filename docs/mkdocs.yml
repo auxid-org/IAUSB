@@ -1,0 +1,37 @@
+site_name: IAUSB
+site_description: USB Library for C++
+docs_dir: docs
+use_directory_urls: true
+
+theme:
+  name: material
+  features:
+    - navigation.tabs
+    - content.code.copy
+
+plugins:
+  - search
+  - mkdoxy:
+      projects:
+        iausb:
+          src-dirs: ../src/modules ../src/cpp
+          full-doc: true
+          doxy-cfg-file: ../Doxyfile
+          doxy-cfg:
+            FILE_PATTERNS: "*.cppm *.cpp"
+            RECURSIVE: NO
+            EXTRACT_ALL: NO
+            INTERNAL_DOCS: NO
+            BUILTIN_STL_SUPPORT: YES
+            MARKDOWN_SUPPORT: YES
+
+nav:
+  - Home: index.md
+  - API Reference:
+      - Overview: iausb/links.md
+      - Module Interface: iausb/iausb_8cppm.md
+      - iausb Namespace: iausb/namespaceiausb.md
+      - Namespaces: iausb/namespaces.md
+      - Classes: iausb/classes.md
+      - Namespace Functions: iausb/namespace_member_functions.md
+      - Files: iausb/files.md

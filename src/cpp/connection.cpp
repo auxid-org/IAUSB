@@ -13,10 +13,17 @@ module;
 
 #include <libusb.h>
 
+/**
+ * @file connection.cpp
+ * @brief Open device handle and claimed interface cleanup.
+ */
+
 module iausb;
 
 namespace iausb
 {
+  /** @cond INTERNAL */
+  /** @brief Releases the claimed interface, closes the handle, and frees storage. */
   auto __internal_destory_connection(HeapAllocator *allocator, Connection_T *connection) -> void
   {
     if (!connection)
@@ -34,4 +41,6 @@ namespace iausb
     connection->~Connection_T();
     allocator->free(connection, sizeof(Connection_T), alignof(Connection_T));
   }
+  /** @endcond */
 } // namespace iausb
+
