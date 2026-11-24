@@ -2,109 +2,113 @@
   <img src="logo.png" alt="IAUSB Logo" width="190" style="padding-bottom: 8px;"/>
   <br/>
 
-  <img src="https://img.shields.io/badge/platform-Win64 | Linux-darkred.svg" alt="Platform"/>
-  <img src="https://img.shields.io/badge/compiler-MSVC | Clang | GCC-darkgreen.svg" alt="Compiler"/>
+  <img src="https://img.shields.io/badge/license-Apache_2.0-darkblue.svg" alt="License"/>
+  <img src="https://img.shields.io/badge/standard-C%2B%2B20-darkred.svg" alt="C++ Standard"/>
+  <img src="https://img.shields.io/badge/compiler-MSVC | Clang-darkgreen.svg" alt="Compiler"/>
+  <img src="https://img.shields.io/badge/platforms-Linux | Windows-darkslateblue.svg" alt="Platforms"/>
 
   <p style="padding-top: 0.2rem;">
     <b>IAUSB: USB Library for C++</b>
   </p>
 </div>
 
-> [!NOTE]
-> IAUSB has been migrated to a module-only API.
->
-> If you're a current license holder, you should have received an email from IASoft detailing the changes, alongside a full migration guide, a repository link for header-only API security updates and a rationale for this decision.
->
-> If you have (or previously held) a license to this library but didn't recieve the email, please raise a support ticket through IASoft Client Dashboard!
+IAUSB is a C++20 wrapper around [libusb](https://libusb.info). You get device discovery, bulk reads and writes, and handles that close themselves, all from `import iausb;`. Calls that can fail return an [Auxid](https://github.com/IASoft-PVT-LTD/Auxid) `Result<T>`.
 
-IAUSB is a USB library for C++. It is built on top of libusb and supports compilation with native MSVC and Clang. It leverages the [Auxid](https://github.com/I-A-S/Auxid) platform (C++23 modules) for memory management and error handling.
+## Quick start
 
-**Requirements:** CMake 3.28+, C++23, and a supported Auxid compiler (Clang, MSVC, or GCC 15.2+). The public API is **modules-only** — use `import iausb;` (no headers).
-
-### Core features
-
-- **Modern C++ API:** Clean, memory-safe abstraction over `libusb`.
-- **Memory Safety:** Custom allocation support and automatic resource cleanup via `auxid`'s `Box` and `Deleter` mechanisms.
-- **Robust Error Handling:** Uses `au::Result` instead of exceptions for predictable control flow.
-- **Device Discovery:** Easily list devices or find specific ones using `std::regex` for manufacturer and product names.
-- **Cross-Platform:** Works on Windows and Linux, supporting both MSVC and Clang.
-
-## Quick start (CMake)
-
-You can easily integrate IAUSB into your project using CMake's `FetchContent`:
+You need CMake 3.28 or newer and Clang or MSVC. GCC 15.2 doesn't build IAUSB yet. On Linux, install `libudev-dev` too.
 
 ```cmake
+cmake_minimum_required(VERSION 3.28)
+project(my_app CXX)
+
 include(FetchContent)
 
 FetchContent_Declare(
-    iausb
-    GIT_REPOSITORY https://github.com/I-A-S/iausb.git
-    GIT_TAG        main # Or a specific release tag
+  IAUSB
+  GIT_REPOSITORY https://github.com/IASoft-PVT-LTD/IAUSB.git
+  GIT_TAG        main  # pin a commit
 )
-FetchContent_MakeAvailable(iausb)
+FetchContent_MakeAvailable(IAUSB)
 
-# Link against your target
-target_link_libraries(your_target PRIVATE iausb)
+auxid_setup_project()
+
+add_executable(my_app main.cpp)
+set_target_properties(my_app PROPERTIES CXX_SCAN_FOR_MODULES ON)
+target_link_libraries(my_app PRIVATE iausb)
 ```
 
-### Example
-
-Here is a simple example demonstrating how to find a device (e.g., an Altera USB-Blaster), open a connection, and perform a bulk write:
+`main.cpp`, which finds an Altera USB-Blaster and writes one byte to it:
 
 ```cpp
-#include <utility>
-
 #include <auxid/macros.hpp>
+
+#include <utility>
 
 import iausb;
 
 using namespace au;
 
-auto app_main() -> Result<void>
+auto poke_blaster() -> Result<void>
 {
-  // 1. Initialize the USB context
   AU_TRY_VAR(context, iausb::create_context());
+  AU_TRY_VAR(blaster, iausb::find_device(context, "Altera", "USB-Blaster"));
+  AU_TRY_VAR(connection, iausb::open_device(blaster, 0));
 
-  // 2. Find the device using Regex (Manufacturer: "Altera", Product: "USB-Blaster")
-  AU_TRY_VAR(blaster_device, iausb::find_device(context, "Altera", "USB-Blaster"));
-
-  // 3. Open the device and claim interface 0
-  AU_TRY_VAR(connection, iausb::open_device(blaster_device, 0));
-
-  // 4. Perform a bulk write to endpoint 0x02
-  static const u8 write_data[] = {static_cast<u8>(1 << 5)};
-  AU_TRY_DISCARD(iausb::write(connection, 0x02, Span<const u8>(write_data)));
-
+  static const u8 data[] = {1 << 5};
+  AU_TRY_DISCARD(iausb::write(connection, 0x02, Span<const u8>(data)));
   return {};
 }
 
-int main(int argc, char *argv[])
+auto main() -> int
 {
-  AU_UNUSED(argc);
-  AU_UNUSED(argv);
+  auxid::MainThreadGuard guard;
 
-  auxid::MainThreadGuard _main_thread_guard;
-
-  const auto result = app_main();
-  if (!result)
+  auto result = poke_blaster();
+  if (result.is_err())
   {
-    auxid::get_thread_logger().error("Application failed with error: {}", result.error());
+    auxid::get_thread_logger().error("{}", result.unwrap_err().describe());
     return 1;
   }
-
   return 0;
 }
 ```
 
-## Documentation
+`find_device` matches regular expressions against the manufacturer and product names, and an empty pattern matches anything. `open_device` claims the interface you name, and detaches the kernel driver first if one is using it. The interface is released and the device closed when `connection` goes out of scope.
 
-Find the documentation at [https://docs.iasoft.dev/iausb](https://docs.iasoft.dev/iausb)
+IAUSB and everything linked into it use Auxid's compile flags: no exceptions and no RTTI. They must also share one C++ standard. The default is C++20, so set `CMAKE_CXX_STANDARD` before `FetchContent_MakeAvailable` if you want a newer one. `auxid_setup_project()` turns CMake's module scanning off, which is why the target turns it back on.
+
+## API
+
+| Function | What it does |
+| --- | --- |
+| `create_context` | Starts libusb |
+| `list_devices` | Returns every attached device |
+| `find_device` | Returns the first device whose manufacturer and product match |
+| `get_device_info` | Returns names, serial number, bus, address, vendor and product IDs |
+| `open_device` | Opens a device and claims an interface |
+| `write`, `read` | Bulk transfers with a timeout, one second by default |
+
+Everything is declared in [iausb.cppm](src/modules/iausb.cppm). The API reference is at [docs.iasoft.dev/iausb](https://docs.iasoft.dev/iausb).
+
+## Building and testing
+
+```bash
+git clone --recursive https://github.com/IASoft-PVT-LTD/IAUSB.git
+cd IAUSB
+cmake --preset iausb-x64-linux
+cmake --build --preset iausb-x64-linux --config Release
+ctest --preset iausb-x64-linux --output-on-failure
+```
+
+[CI](.github/workflows/ci.yaml) runs on every push and pull request to `main`. It builds and tests with Clang on Linux x64 and MSVC on Windows x64, both at C++20 and C++23. The tests don't need a USB device. [CMakePresets.json](CMakePresets.json) has presets for more targets that CI doesn't cover.
+
+## Who wrote what
+
+[AI-Human-Map.md](AI-Human-Map.md) records which parts of IAUSB were written by people and which by AI, with the model named for each part. Run `python3 tools/authorship_map.py` when you change the code. CI checks it.
 
 ## License
 
-Copyright © 2026 IASoft (PVT) LTD. Licensed under the [PolyForm Noncommercial License 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0).
+Copyright © 2026 IASoft (PVT) LTD. Licensed under the [Apache License, Version 2.0](LICENSE).
 
-> [!NOTE]
-> While IAUSB itself is released under the PolyForm Noncommercial license, its dependency `libusb` is licensed under the LGPL v2.1.
-> `libusb` is built and linked as a dynamic library by the CMake files in this repository by default.
-> This means your code will not be subject to the LGPL's copyleft requirements for derivative works, as long as you do not link `libusb` statically. However, any use of this software—including its dependencies within this project—must still adhere to the noncommercial restrictions of the primary IAUSB license.
+libusb is licensed under the LGPL 2.1. It is downloaded at configure time and built as a shared library, which you can change with `-DLIBUSB_BUILD_SHARED_LIBS=OFF`. Linking it statically brings extra LGPL obligations for whoever distributes the program.

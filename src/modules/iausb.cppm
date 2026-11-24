@@ -21,7 +21,7 @@ module;
  *
  * @module iausb
  *
- * IAUSB wraps libusb with a memory-safe C++23 module API. Import this module with
+ * IAUSB wraps libusb with a memory-safe C++20 module API. Import this module with
  * `import iausb;` and use the free functions in the `iausb` namespace to manage USB
  * contexts, discover devices, open connections, and perform bulk transfers.
  *
