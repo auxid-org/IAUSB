@@ -3,9 +3,12 @@ include(FetchContent)
 FetchContent_Declare(
   LibUSB1
   GIT_REPOSITORY https://github.com/libusb/libusb-cmake
-  GIT_TAG main
+  GIT_TAG v1.0.30-0
   SYSTEM
 )
+
+# libusb is LGPL, so it is linked as a shared library unless the parent project says otherwise.
+set(LIBUSB_BUILD_SHARED_LIBS ON CACHE BOOL "Build Shared Libraries for libusb")
 
 FetchContent_MakeAvailable(LibUSB1)
 
