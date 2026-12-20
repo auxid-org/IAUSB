@@ -103,10 +103,6 @@ ctest --preset iausb-x64-linux --output-on-failure
 
 [CI](.github/workflows/ci.yaml) runs on every push and pull request to `main`. It builds and tests with Clang on Linux x64 and MSVC on Windows x64, both at C++20 and C++23. The tests don't need a USB device. [CMakePresets.json](CMakePresets.json) has presets for more targets that CI doesn't cover.
 
-## Who wrote what
-
-[AI-Human-Map.md](AI-Human-Map.md) records how much of the code in each area of IAUSB was written by AI and how much by IASoft engineers. Run `python3 tools/authorship_map.py` when you change the code. CI checks it.
-
 ## License
 
 Copyright © 2026 IASoft (PVT) LTD. Licensed under the [Apache License, Version 2.0](LICENSE).
