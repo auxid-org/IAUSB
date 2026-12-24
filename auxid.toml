@@ -1,0 +1,18 @@
+# Settings of the auxid command. Only it reads this file, and passes them on to the other tools.
+
+[project]
+name = "iausb"
+type = "static_lib"
+description = "USB devices: finding them, and bulk transfers, on top of libusb"
+author = "IASoft (PVT) LTD (contact@iasoft.dev)"
+license = "Apache-2.0"
+
+[validate]
+profile = "strict"
+compliance = "error"
+
+[libraries]
+# Checked in a project of their own, so their marks are taken as true.
+believe = ["libauxid/"]
+# Other people's code. Strict code needs a trusted wrapper to call it.
+exclude = ["libauxid/include/auxid/vendor/"]

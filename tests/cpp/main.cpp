@@ -1,19 +1,11 @@
-// Auxid: The Orthodox C++ Platform.
-// Copyright (C) 2026 IAS (ias@iasoft.dev)
+// IAUSB: USB Library for C++
 //
-// Licensed under the Apache License, Version 2.0 (the "License");
-// you may not use this file except in compliance with the License.
-// You may obtain a copy of the License at
+// Copyright (C) 2026 I-A-S (ias@iasoft.dev)
+// Copyright (C) 2026 IASoft (PVT) LTD (contact@iasoft.dev)
 //
-// http://www.apache.org/licenses/LICENSE-2.0
-//
-// Unless required by applicable law or agreed to in writing, software
-// distributed under the License is distributed on an "AS IS" BASIS,
-// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-// See the License for the specific language governing permissions and
-// limitations under the License.
-
-#include <iostream>
+// This source code is licensed under the Apache License, Version 2.0.
+// A copy of this license is included in the LICENSE file at the root of this project,
+// and is also available at <https://www.apache.org/licenses/LICENSE-2.0>.
 
 #include <auxid/macros.hpp>
 
@@ -22,23 +14,9 @@ import auxid.test;
 
 using namespace au;
 
-namespace iausb_test
+auto main() -> int
 {
-  auto ensure_tests_registered() -> void;
-}
-
-int main(int argc, char *argv[])
-{
-  AU_UNUSED(argc);
-  AU_UNUSED(argv);
-
-  iausb_test::ensure_tests_registered();
-
-  auxid::MainThreadGuard _main_thread_guard;
-
-  std::cout << console::GREEN << "\n================================\n";
-  std::cout << "   iausb - Unit Test Suite\n";
-  std::cout << "================================\n" << console::RESET << "\n";
-
+  // SAFETY: the first thing that the main thread does, and it lives until the end.
+  AU_UNSAFE auxid::MainThreadGuard _main_thread_guard;
   return test::TestRegistry::run_all();
 }

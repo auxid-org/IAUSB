@@ -1,13 +1,13 @@
 # IAUSB
 
 IAUSB is a USB library for C++. It is built on top of libusb and provides a modern,
-memory-safe C++20 module API. It uses the [Auxid](https://github.com/IASoft-PVT-LTD/Auxid) platform
+memory-safe C++20 module API. It uses the [Auxid](https://github.com/auxid-org/libauxid) platform
 for memory management and error handling.
 
 ## Requirements
 
 - CMake 3.28+
-- C++20 with module support (Clang or MSVC)
+- C++20 with module support (Clang 20 or newer)
 - libusb (linked dynamically by default)
 
 The public API is **modules-only** — use `import iausb;` (no headers).
@@ -17,7 +17,7 @@ The public API is **modules-only** — use `import iausb;` (no headers).
 - Clean, memory-safe abstraction over libusb
 - Automatic resource cleanup via Auxid `Box` and custom deleters
 - Error handling with `au::Result` instead of exceptions
-- Device discovery with `std::regex` matching on manufacturer and product strings
+- Device discovery by manufacturer and product name, or by vendor and product ID
 - Cross-platform support on Windows and Linux
 
 ## Quick start (CMake)
@@ -32,7 +32,7 @@ include(FetchContent)
 
 FetchContent_Declare(
   IAUSB
-  GIT_REPOSITORY https://github.com/IASoft-PVT-LTD/IAUSB.git
+  GIT_REPOSITORY https://github.com/auxid-org/IAUSB.git
   GIT_TAG        main  # pin a commit
 )
 FetchContent_MakeAvailable(IAUSB)

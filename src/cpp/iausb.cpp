@@ -9,13 +9,10 @@
 
 module;
 
-#include <cassert>
-#include <regex>
+#include <memory>
 #include <utility>
 
 #include <auxid/macros.hpp>
-
-#include <libusb.h>
 
 /**
  * @file iausb.cpp
@@ -24,240 +21,194 @@ module;
 
 module iausb;
 
+import :usb;
+
 namespace iausb
 {
-  /** @brief Creates and initializes a libusb context. */
-  auto create_context() -> Result<Context>
+  // libusb may only end after everything that came from it. So all of them keep the context.
+  using SharedContext = Arc<const usb::ContextPtr>;
+
+  struct ContextState
   {
-    HeapAllocator alloc;
-    void *mem = alloc.try_alloc(sizeof(Context_T), alignof(Context_T));
-    if (!mem)
-      return fail("failed to allocate context");
+    SharedContext context;
+  };
 
-    const auto context = new (mem) Context_T();
-    const auto init_res = context->initialize();
-    if (!init_res)
+  struct DeviceState
+  {
+    SharedContext context;
+    usb::DevicePtr device; // Goes before the context.
+  };
+
+  struct ConnectionState
+  {
+    SharedContext context;
+    usb::OpenPtr open;
+    u8 interface{};
+
+    ConnectionState() = default;
+    ConnectionState(const ConnectionState &) = delete;
+    auto operator=(const ConnectionState &) -> ConnectionState & = delete;
+
+    ~ConnectionState()
     {
-      context->~Context_T();
-      alloc.free(context, sizeof(Context_T), alignof(Context_T));
-      return fail(init_res.error());
+      usb::release(open, interface);
     }
+  };
 
-    return Box<Context_T, Deleter_Context_T<HeapAllocator>>{context, Deleter_Context_T<HeapAllocator>{alloc}};
+  Context_T::Context_T() : state(std::make_unique<ContextState>())
+  {
   }
 
-  /**
-   * @brief Enumerates all attached USB devices.
-   *
-   * Each returned device owns a reference obtained from libusb_get_device_list.
-   */
+  Context_T::~Context_T() = default;
+
+  Device_T::Device_T() : state(std::make_unique<DeviceState>())
+  {
+  }
+
+  Device_T::~Device_T() = default;
+
+  Connection_T::Connection_T() : state(std::make_unique<ConnectionState>())
+  {
+  }
+
+  Connection_T::~Connection_T() = default;
+
+  namespace
+  {
+    constexpr u16 LARGEST = 0xFF; // Of the numbers of interfaces and endpoints.
+
+    auto has(const String &name, StringView part) -> bool
+    {
+      return part.empty() || StringView(name).find(part) != StringView::npos;
+    }
+
+    auto check(u16 endpoint, i32 timeout) -> Result<void>
+    {
+      if (endpoint > LARGEST)
+        return fail("there is no endpoint {}", endpoint);
+      if (timeout < 0)
+        return fail("a timeout cannot be negative");
+      return {};
+    }
+  } // namespace
+
+  auto create_context() -> Result<Context>
+  {
+    AU_TRY_VAR(native, usb::init());
+    auto context = make_box<Context_T>();
+    context->state->context = make_arc<const usb::ContextPtr>(std::move(native));
+    return context;
+  }
+
   auto list_devices(Context &ctx) -> Result<Vec<Device>>
   {
-    libusb_device **device_list = nullptr;
-    const auto device_count = libusb_get_device_list(ctx->libusb_ctx, &device_list);
-    if (device_count < 0)
-    {
-      return fail("libusb_get_device_list failed");
-    }
-
+    if (!ctx || !ctx->state->context)
+      return fail("the USB context is empty");
+    const SharedContext &context = ctx->state->context;
+    AU_TRY_VAR(found, usb::list(*context));
     Vec<Device> devices;
-    devices.reserve(static_cast<size_t>(device_count));
-
-    HeapAllocator alloc;
-    for (ssize_t i = 0; i < device_count; ++i)
+    devices.reserve(found.size());
+    for (usb::DevicePtr &native : found)
     {
-      void *mem = alloc.try_alloc(sizeof(Device_T), alignof(Device_T));
-      if (!mem)
-      {
-        libusb_free_device_list(device_list, 0);
-        return fail("failed to allocate device");
-      }
-      devices.push_back(Box<Device_T, Deleter_Device_T<HeapAllocator>>{new (mem) Device_T{device_list[i]},
-                                                                       Deleter_Device_T<HeapAllocator>{alloc}});
+      auto device = make_box<Device_T>();
+      device->state->context = context;
+      device->state->device = std::move(native);
+      devices.push_back(std::move(device));
     }
-
-    libusb_free_device_list(device_list, 0);
-
     return devices;
   }
 
-  /**
-   * @brief Finds the first device whose metadata matches both regex patterns.
-   *
-   * @details
-   * Iterates devices from list_devices and skips any device whose string
-   * descriptors cannot be read. Matching uses `std::regex_search` against the
-   * manufacturer and product strings. An empty pattern disables filtering for that field.
-   */
-  auto find_device(Context &ctx, const String &manufacturer_regex_pattern, const String &product_regex_pattern)
-      -> Result<Device>
+  auto find_device(Context &ctx, StringView manufacturer, StringView product) -> Result<Device>
   {
-    std::regex manufacturer_regex;
-    bool check_manufacturer = !manufacturer_regex_pattern.empty();
-    if (check_manufacturer)
-    {
-      manufacturer_regex = std::regex(manufacturer_regex_pattern.c_str());
-    }
-
-    std::regex product_regex;
-    bool check_product = !product_regex_pattern.empty();
-    if (check_product)
-    {
-      product_regex = std::regex(product_regex_pattern.c_str());
-    }
-
     AU_TRY_VAR(devices, list_devices(ctx));
-
-    for (auto &device : devices)
+    for (Device &device : devices)
     {
       const auto info = get_device_info(device);
-      if (!info)
-        continue;
-
-      bool manufacturer_match = true;
-      if (check_manufacturer)
-      {
-        manufacturer_match = std::regex_search(info->manufacturer.c_str(), manufacturer_regex);
-      }
-
-      bool product_match = true;
-      if (check_product)
-      {
-        product_match = std::regex_search(info->product.c_str(), product_regex);
-      }
-
-      if (manufacturer_match && product_match)
-      {
+      if (info && has(info->manufacturer, manufacturer) && has(info->product, product))
         return std::move(device);
-      }
     }
-
-    return fail("Failed to find a device matching '{}' and '{}'", manufacturer_regex_pattern,
-                product_regex_pattern);
+    return fail("there is no USB device with '{}' in its manufacturer and '{}' in its product, or it cannot be opened",
+                manufacturer, product);
   }
 
-  /**
-   * @brief Reads USB descriptors and string metadata from a device.
-   *
-   * @details
-   * Opens the device temporarily to read ASCII string descriptors. If the device
-   * cannot be opened, string fields remain empty but bus, address, and IDs are still
-   * populated from the device descriptor.
-   */
+  auto find_device(Context &ctx, u16 vendor_id, u16 product_id) -> Result<Device>
+  {
+    AU_TRY_VAR(devices, list_devices(ctx));
+    for (Device &device : devices)
+    {
+      if (!device)
+        continue;
+      const auto descriptor = usb::describe(device->state->device);
+      if (descriptor && descriptor->vendor == vendor_id && descriptor->product == product_id)
+        return std::move(device);
+    }
+    return fail("there is no USB device {:04x}:{:04x}", vendor_id, product_id);
+  }
+
   auto get_device_info(const Device &device) -> Result<DeviceInfo>
   {
-    static const auto get_string_descriptor_ascii = [](libusb_device_handle *handle, u8 string_index) -> String {
-      if (string_index == 0)
-        return {};
-      unsigned char text[256] = {0};
-      const auto result = libusb_get_string_descriptor_ascii(handle, string_index, text, sizeof(text));
-      if (result <= 0)
-        return {};
-      return String(reinterpret_cast<const char *>(text), static_cast<usize>(result));
-    };
-
-    libusb_device_descriptor descriptor = {};
-    if (libusb_get_device_descriptor(device->libusb_device, &descriptor) != 0)
-      return fail("libusb_get_device_descriptor failed");
-
-    DeviceInfo info{};
-
-    libusb_device_handle *handle = nullptr;
-    if (libusb_open(device->libusb_device, &handle) == 0 && handle)
+    if (!device)
+      return fail("the USB device is empty");
+    AU_TRY_VAR(descriptor, usb::describe(device->state->device));
+    DeviceInfo info;
+    info.bus_number = descriptor.bus;
+    info.address = descriptor.address;
+    info.vendor_id = descriptor.vendor;
+    info.product_id = descriptor.product;
+    // Many devices can only be opened by an administrator. Their names stay empty.
+    if (const auto open = usb::open(device->state->device))
     {
-      info.product = get_string_descriptor_ascii(handle, descriptor.iProduct);
-      info.manufacturer = get_string_descriptor_ascii(handle, descriptor.iManufacturer);
-      info.serial_number = get_string_descriptor_ascii(handle, descriptor.iSerialNumber);
-      libusb_close(handle);
+      info.manufacturer = usb::text(*open, descriptor.manufacturer_text);
+      info.product = usb::text(*open, descriptor.product_text);
+      info.serial_number = usb::text(*open, descriptor.serial_text);
     }
-
-    info.bus_number = libusb_get_bus_number(device->libusb_device);
-    info.address = libusb_get_device_address(device->libusb_device);
-    info.vendor_id = descriptor.idVendor;
-    info.product_id = descriptor.idProduct;
-
     return info;
   }
 
-  /**
-   * @brief Opens a device, detaches an active kernel driver if needed, and claims an interface.
-   *
-   * @details
-   * When libusb_kernel_driver_active reports a driver on the requested interface,
-   * libusb_detach_kernel_driver is called before libusb_claim_interface. Failure at
-   * any step closes the handle and returns an error.
-   */
   auto open_device(const Device &device, u16 interface) -> Result<Connection>
   {
-    libusb_device_handle *handle = nullptr;
-    if (libusb_open(device->libusb_device, &handle) != 0 || !handle)
-      return fail("libusb_open failed");
-
-    if (libusb_kernel_driver_active(handle, interface) == 1)
-    {
-      if (libusb_detach_kernel_driver(handle, interface) != 0)
-      {
-        libusb_close(handle);
-        return fail("libusb_detach_kernel_driver failed");
-      }
-    }
-
-    if (libusb_claim_interface(handle, interface) != 0)
-    {
-      libusb_close(handle);
-      return fail("libusb_claim_interface failed");
-    }
-
-    HeapAllocator alloc;
-    void *mem = alloc.try_alloc(sizeof(Connection_T), alignof(Connection_T));
-    if (!mem)
-    {
-      libusb_release_interface(handle, interface);
-      libusb_close(handle);
-      return fail("failed to allocate connection");
-    }
-
-    return Box<Connection_T, Deleter_Connection_T<HeapAllocator>>{new (mem) Connection_T{interface, handle},
-                                                                  Deleter_Connection_T<HeapAllocator>{alloc}};
+    if (!device)
+      return fail("the USB device is empty");
+    if (interface > LARGEST)
+      return fail("there is no interface {}", interface);
+    AU_TRY_VAR(open, usb::open(device->state->device));
+    AU_TRY_DISCARD(usb::claim(open, static_cast<u8>(interface)));
+    auto connection = make_box<Connection_T>();
+    connection->state->context = device->state->context;
+    connection->state->open = std::move(open);
+    connection->state->interface = static_cast<u8>(interface);
+    return connection;
   }
 
-  /**
-   * @brief Performs a synchronous bulk OUT transfer.
-   *
-   * @details Returns an error when libusb reports a non-zero status or when fewer bytes
-   * than requested were transferred.
-   */
   auto write(Connection &connection, u16 endpoint, Span<const u8> data, i32 timeout) -> Result<void>
   {
-    i32 transferred = 0;
-    const auto t = libusb_bulk_transfer(connection->libusb_handle, endpoint, const_cast<u8 *>(data.data()),
-                                        static_cast<int>(data.size()), &transferred, timeout);
-    if (t != 0 || transferred != static_cast<int>(data.size()))
-      return fail("libusb_bulk_transfer failed");
+    if (!connection)
+      return fail("the USB connection is empty");
+    AU_TRY_DISCARD(check(endpoint, timeout));
+    AU_TRY_VAR(sent, usb::send(connection->state->open, static_cast<u8>(endpoint), data, static_cast<u32>(timeout)));
+    if (sent.code != 0)
+      return fail("sent {} of {} bytes: {}", sent.size, data.size(), usb::name_of(sent.code));
+    if (sent.size != data.size())
+      return fail("sent {} of {} bytes", sent.size, data.size());
     return {};
   }
 
-  /**
-   * @brief Performs a synchronous bulk IN transfer.
-   *
-   * @details Resizes the returned buffer to the number of bytes actually received.
-   * Returns an error when libusb reports a non-zero status or an invalid transfer count.
-   */
   auto read(Connection &connection, u16 endpoint, i32 max_length, i32 timeout) -> Result<Vec<u8>>
   {
+    if (!connection)
+      return fail("the USB connection is empty");
+    AU_TRY_DISCARD(check(endpoint, timeout));
+    if (max_length < 0)
+      return fail("a length cannot be negative");
     Vec<u8> data;
-    data.resize(max_length);
-
-    i32 transferred = 0;
-    const auto t =
-        libusb_bulk_transfer(connection->libusb_handle, endpoint, data.data(), max_length, &transferred, timeout);
-
-    if (t != 0 || transferred > max_length)
-      return fail("libusb_bulk_transfer failed");
-
-    data.resize(transferred);
-
+    data.resize(static_cast<usize>(max_length));
+    AU_TRY_VAR(got, usb::receive(connection->state->open, static_cast<u8>(endpoint), data, static_cast<u32>(timeout)));
+    // What came before the time was over is gone from the device, so it must not get lost here.
+    if (got.code != 0 && !(got.timed_out && got.size > 0))
+      return fail("cannot read from endpoint {}: {}", endpoint, usb::name_of(got.code));
+    if (got.size > data.size())
+      return fail("libusb says that it wrote more than there is room");
+    data.resize(got.size);
     return data;
   }
 } // namespace iausb
-

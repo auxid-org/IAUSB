@@ -4,7 +4,7 @@
 
   <img src="https://img.shields.io/badge/license-Apache_2.0-darkblue.svg" alt="License"/>
   <img src="https://img.shields.io/badge/standard-C%2B%2B20-darkred.svg" alt="C++ Standard"/>
-  <img src="https://img.shields.io/badge/compiler-MSVC | Clang-darkgreen.svg" alt="Compiler"/>
+  <img src="https://img.shields.io/badge/compiler-Clang-darkgreen.svg" alt="Compiler"/>
   <img src="https://img.shields.io/badge/platforms-Linux | Windows-darkslateblue.svg" alt="Platforms"/>
 
   <p style="padding-top: 0.2rem;">
@@ -12,11 +12,15 @@
   </p>
 </div>
 
-IAUSB is a C++20 wrapper around [libusb](https://libusb.info). You get device discovery, bulk reads and writes, and handles that close themselves, all from `import iausb;`. Calls that can fail return an [Auxid](https://github.com/IASoft-PVT-LTD/Auxid) `Result<T>`.
+IAUSB is a C++20 wrapper around [libusb](https://libusb.info). You get device discovery, bulk reads and writes, and handles that close themselves, all from `import iausb;`. Calls that can fail return an [Auxid](https://github.com/auxid-org/libauxid) `Result<T>`.
+
+It passes as Strict with the [Auxid validator](https://github.com/auxid-org/auxid-cli), without warnings. Every call to libusb is in [iausb.usb.cppm](src/modules/iausb.usb.cppm), in small functions that are marked as trusted and say why they are right.
 
 ## Quick start
 
-You need CMake 3.28 or newer and Clang or MSVC. GCC 15.2 doesn't build IAUSB yet. On Linux, install `libudev-dev` too.
+In a project made with `auxid new`, `auxid add package iausb` is all it takes. Otherwise:
+
+You need CMake 3.28 or newer, Ninja, and Clang 20 or newer. Other compilers are not supported. On Linux, install `libudev-dev` too.
 
 ```cmake
 cmake_minimum_required(VERSION 3.28)
@@ -26,7 +30,7 @@ include(FetchContent)
 
 FetchContent_Declare(
   IAUSB
-  GIT_REPOSITORY https://github.com/IASoft-PVT-LTD/IAUSB.git
+  GIT_REPOSITORY https://github.com/auxid-org/IAUSB.git
   GIT_TAG        main  # pin a commit
 )
 FetchContent_MakeAvailable(IAUSB)
@@ -74,7 +78,9 @@ auto main() -> int
 }
 ```
 
-`find_device` matches regular expressions against the manufacturer and product names, and an empty pattern matches anything. `open_device` claims the interface you name, and detaches the kernel driver first if one is using it. The interface is released and the device closed when `connection` goes out of scope.
+`find_device` looks for these texts in the manufacturer and product names, and an empty text matches anything. They are compared as they are, and are not regular expressions. `find_device(context, 0x09FB, 0x6001)` finds a device by its vendor and product ID, also if it can't be opened. `open_device` claims the interface you name. If a kernel driver is using it, that is detached first, and attached again afterwards.
+
+The interface is released and the device closed when `connection` goes out of scope. Devices and connections can outlive the context they came from.
 
 IAUSB and everything linked into it use Auxid's compile flags: no exceptions and no RTTI. They must also share one C++ standard. The default is C++20, so set `CMAKE_CXX_STANDARD` before `FetchContent_MakeAvailable` if you want a newer one. `auxid_setup_project()` turns CMake's module scanning off, which is why the target turns it back on.
 
@@ -84,24 +90,24 @@ IAUSB and everything linked into it use Auxid's compile flags: no exceptions and
 | --- | --- |
 | `create_context` | Starts libusb |
 | `list_devices` | Returns every attached device |
-| `find_device` | Returns the first device whose manufacturer and product match |
+| `find_device` | Returns the first device with these names, or with this vendor and product ID |
 | `get_device_info` | Returns names, serial number, bus, address, vendor and product IDs |
 | `open_device` | Opens a device and claims an interface |
-| `write`, `read` | Bulk transfers with a timeout, one second by default |
+| `write`, `read` | Bulk transfers with a timeout, one second by default. If only a part arrives in time, `read` returns that part |
 
 Everything is declared in [iausb.cppm](src/modules/iausb.cppm). The API reference is at [docs.iasoft.dev/iausb](https://docs.iasoft.dev/iausb).
 
 ## Building and testing
 
 ```bash
-git clone --recursive https://github.com/IASoft-PVT-LTD/IAUSB.git
+git clone --recursive https://github.com/auxid-org/IAUSB.git
 cd IAUSB
 cmake --preset iausb-x64-linux
 cmake --build --preset iausb-x64-linux --config Release
 ctest --preset iausb-x64-linux --output-on-failure
 ```
 
-[CI](.github/workflows/ci.yaml) runs on every push and pull request to `main`. It builds and tests with Clang on Linux x64 and MSVC on Windows x64, both at C++20 and C++23. The tests don't need a USB device. [CMakePresets.json](CMakePresets.json) has presets for more targets that CI doesn't cover.
+[CI](.github/workflows/ci.yaml) runs on every push and pull request to `main`. It builds and tests with Clang on Linux x64 and Windows x64, both at C++20 and C++23. The tests don't need a USB device, so they don't cover transfers. [CMakePresets.json](CMakePresets.json) has presets for more targets that CI doesn't cover.
 
 ## License
 

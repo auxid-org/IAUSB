@@ -24,15 +24,6 @@
       }
     },
     {
-      "name": "iausb-x64-windows-msvc",
-      "displayName": "iausb Windows x64 (Ninja MSVC)",
-      "inherits": "x64-windows-msvc",
-      "binaryDir": "${sourceDir}/out/build/${presetName}",
-      "cacheVariables": {
-        "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/libauxid/cmake/toolchains/x64-windows-msvc.cmake"
-      }
-    },
-    {
       "name": "iausb-x64-windows-clang",
       "displayName": "iausb Windows x64 (Ninja Clang)",
       "inherits": "x64-windows-clang",
@@ -48,33 +39,6 @@
       "binaryDir": "${sourceDir}/out/build/${presetName}",
       "cacheVariables": {
         "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/libauxid/cmake/toolchains/arm64-windows-clang.cmake"
-      }
-    },
-    {
-      "name": "iausb-arm64-windows-msvc",
-      "displayName": "iausb Windows ARM64 (Ninja MSVC)",
-      "inherits": "arm64-windows-msvc",
-      "binaryDir": "${sourceDir}/out/build/${presetName}",
-      "cacheVariables": {
-        "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/libauxid/cmake/toolchains/arm64-windows-msvc.cmake"
-      }
-    },
-    {
-      "name": "iausb-x64-windows",
-      "displayName": "iausb Windows x64 (Visual Studio 2026)",
-      "inherits": "x64-windows",
-      "binaryDir": "${sourceDir}/out/build/${presetName}",
-      "cacheVariables": {
-        "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/libauxid/cmake/toolchains/x64-windows-msvc.cmake"
-      }
-    },
-    {
-      "name": "iausb-arm64-windows",
-      "displayName": "iausb Windows ARM64 (Visual Studio 2026)",
-      "inherits": "arm64-windows",
-      "binaryDir": "${sourceDir}/out/build/${presetName}",
-      "cacheVariables": {
-        "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/libauxid/cmake/toolchains/arm64-windows-msvc.cmake"
       }
     },
     {
@@ -106,28 +70,12 @@
       "configurePreset": "iausb-arm64-linux"
     },
     {
-      "name": "iausb-x64-windows-msvc",
-      "configurePreset": "iausb-x64-windows-msvc"
-    },
-    {
       "name": "iausb-x64-windows-clang",
       "configurePreset": "iausb-x64-windows-clang"
     },
     {
       "name": "iausb-arm64-windows-clang",
       "configurePreset": "iausb-arm64-windows-clang"
-    },
-    {
-      "name": "iausb-arm64-windows-msvc",
-      "configurePreset": "iausb-arm64-windows-msvc"
-    },
-    {
-      "name": "iausb-x64-windows",
-      "configurePreset": "iausb-x64-windows"
-    },
-    {
-      "name": "iausb-arm64-windows",
-      "configurePreset": "iausb-arm64-windows"
     },
     {
       "name": "iausb-wasm32-emscripten",
@@ -148,24 +96,8 @@
       }
     },
     {
-      "name": "iausb-x64-windows",
-      "configurePreset": "iausb-x64-windows",
-      "configuration": "Release",
-      "output": {
-        "outputOnFailure": true
-      }
-    },
-    {
       "name": "iausb-x64-windows-clang",
       "configurePreset": "iausb-x64-windows-clang",
-      "configuration": "Release",
-      "output": {
-        "outputOnFailure": true
-      }
-    },
-    {
-      "name": "iausb-x64-windows-msvc",
-      "configurePreset": "iausb-x64-windows-msvc",
       "configuration": "Release",
       "output": {
         "outputOnFailure": true
