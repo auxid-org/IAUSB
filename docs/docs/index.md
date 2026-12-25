@@ -32,7 +32,7 @@ include(FetchContent)
 
 FetchContent_Declare(
   IAUSB
-  GIT_REPOSITORY https://github.com/auxid-org/IAUSB.git
+  GIT_REPOSITORY https://github.com/auxid-org/iausb.git
   GIT_TAG        main  # pin a commit
 )
 FetchContent_MakeAvailable(IAUSB)

@@ -30,7 +30,7 @@ include(FetchContent)
 
 FetchContent_Declare(
   IAUSB
-  GIT_REPOSITORY https://github.com/auxid-org/IAUSB.git
+  GIT_REPOSITORY https://github.com/auxid-org/iausb.git
   GIT_TAG        main  # pin a commit
 )
 FetchContent_MakeAvailable(IAUSB)
@@ -100,8 +100,8 @@ Everything is declared in [iausb.cppm](src/modules/iausb.cppm). The API referenc
 ## Building and testing
 
 ```bash
-git clone --recursive https://github.com/auxid-org/IAUSB.git
-cd IAUSB
+git clone --recursive https://github.com/auxid-org/iausb.git
+cd iausb
 cmake --preset iausb-x64-linux
 cmake --build --preset iausb-x64-linux --config Release
 ctest --preset iausb-x64-linux --output-on-failure
