@@ -16,6 +16,16 @@ IAUSB is a C++20 wrapper around [libusb](https://libusb.info). You get device di
 
 It passes as Strict with the [Auxid validator](https://github.com/auxid-org/auxid-cli), without warnings. Every call to libusb is in [iausb.usb.cppm](src/modules/iausb.usb.cppm), in small functions that are marked as trusted and say why they are right.
 
+## Use of AI in IAUSB
+
+IAUSB is built on [Auxid](https://github.com/auxid-org/libauxid), IASoft's effort to build a platform that lets AI agents write safer and more stable code. **Human engineers make the design and architectural decisions and direct the agents that write the actual code.** As our [AI-Human Map](AI-Human-Map.md) shows, **most of IAUSB was written this way: by agents, led by IASoft engineers.**
+
+We're watching with curiosity how AI is shaping our industry. It's already a core part of software engineering, and we seem to be heading towards a future where agents write most production code.
+
+## Status
+
+IAUSB has no stable API yet, so pin a commit. It does bulk transfers only. The tests don't need a USB device, so they don't cover transfers.
+
 ## Quick start
 
 In a project made with `auxid new`, `auxid add package iausb` is all it takes. Otherwise:
@@ -84,7 +94,7 @@ The interface is released and the device closed when `connection` goes out of sc
 
 IAUSB and everything linked into it use Auxid's compile flags: no exceptions and no RTTI. They must also share one C++ standard. The default is C++20, so set `CMAKE_CXX_STANDARD` before `FetchContent_MakeAvailable` if you want a newer one. `auxid_setup_project()` turns CMake's module scanning off, which is why the target turns it back on.
 
-## API
+## What's in it
 
 | Function | What it does |
 | --- | --- |
@@ -107,10 +117,17 @@ cmake --build --preset iausb-x64-linux --config Release
 ctest --preset iausb-x64-linux --output-on-failure
 ```
 
-[CI](.github/workflows/ci.yaml) runs on every push and pull request to `main`. It builds and tests with Clang on Linux x64 and Windows x64, both at C++20 and C++23. The tests don't need a USB device, so they don't cover transfers. [CMakePresets.json](CMakePresets.json) has presets for more targets that CI doesn't cover.
+[CI](.github/workflows/ci.yaml) runs on every push and pull request to `main`. It builds and tests with Clang on Linux x64 and Windows x64, both at C++20 and C++23. [CMakePresets.json](CMakePresets.json) has presets for more targets that CI doesn't cover.
+
+After changing code, commit it and run `python3 tools/authorship_map.py` to update the [AI-Human Map](AI-Human-Map.md). CI checks that it is up to date.
+
+## Dependencies
+
+- [Auxid](https://github.com/auxid-org/libauxid), as a git submodule
+- [libusb](https://libusb.info), under the LGPL 2.1
+
+libusb is downloaded at configure time and built as a shared library, which you can change with `-DLIBUSB_BUILD_SHARED_LIBS=OFF`. Linking it statically brings extra LGPL obligations for whoever distributes the program.
 
 ## License
 
 Copyright © 2026 IASoft (PVT) LTD. Licensed under the [Apache License, Version 2.0](LICENSE).
-
-libusb is licensed under the LGPL 2.1. It is downloaded at configure time and built as a shared library, which you can change with `-DLIBUSB_BUILD_SHARED_LIBS=OFF`. Linking it statically brings extra LGPL obligations for whoever distributes the program.
