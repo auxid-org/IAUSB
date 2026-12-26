@@ -28,71 +28,68 @@ namespace
     return {};
   }
 
-  auto starts() -> Result<void>
-  {
-    AU_TRY_VAR(context, iausb::create_context());
-    return expect(static_cast<bool>(context), "a context");
-  }
-
   auto lists() -> Result<void>
   {
-    AU_TRY_VAR(context, iausb::create_context());
-    AU_TRY_VAR(devices, iausb::list_devices(context));
+    const auto context = AU_TRY(iausb::Context::create());
+    const auto devices = AU_TRY(context.list_devices());
     for (const iausb::Device &device : devices)
     {
-      AU_TRY_VAR(info, iausb::get_device_info(device));
-      AU_TRY_VAR(same, iausb::find_device(context, info.vendor_id, info.product_id));
-      AU_TRY_DISCARD(iausb::get_device_info(same));
+      const auto info = AU_TRY(device.read_info());
+      const auto same = AU_TRY(context.find_device(info.vendor_id, info.product_id));
+      const auto its_info = AU_TRY(same.read_info());
+      AU_TRY(expect(its_info.vendor_id == info.vendor_id && its_info.product_id == info.product_id, "the same IDs"));
     }
     return {};
   }
 
+  auto is_missing(const Result<iausb::Device> &found, StringView what) -> Result<void>
+  {
+    return expect(found.is_err() && found.unwrap_err().status() == Status::NotFound, what);
+  }
+
   auto finds_nothing() -> Result<void>
   {
-    AU_TRY_VAR(context, iausb::create_context());
-    AU_TRY_DISCARD(expect(iausb::find_device(context, "NonExistentManufacturerXYZ", "NonExistentProductABC").is_err(),
-                          "no device with these names"));
+    const auto context = AU_TRY(iausb::Context::create());
+    AU_TRY(is_missing(context.find_device_by_name("NonExistentManufacturerXYZ", "NonExistentProductABC"),
+                      "no device with these names"));
     // These were regular expressions once, and wrong ones ended the program.
-    AU_TRY_DISCARD(expect(iausb::find_device(context, "[", "(").is_err(), "no device with brackets"));
+    AU_TRY(is_missing(context.find_device_by_name("[", "("), "no device with brackets"));
     constexpr u16 NOBODY = 0xFFFF;
-    return expect(iausb::find_device(context, NOBODY, NOBODY).is_err(), "no device with these numbers");
+    return is_missing(context.find_device(NOBODY, NOBODY), "no device with these numbers");
   }
 
   auto devices_without_their_context() -> Result<Vec<iausb::Device>>
   {
-    AU_TRY_VAR(context, iausb::create_context());
-    return iausb::list_devices(context);
+    const auto context = AU_TRY(iausb::Context::create());
+    return context.list_devices();
   }
 
   auto devices_outlive_the_context() -> Result<void>
   {
-    AU_TRY_VAR(devices, devices_without_their_context());
+    const auto devices = AU_TRY(devices_without_their_context());
     for (const iausb::Device &device : devices)
-      AU_TRY_DISCARD(iausb::get_device_info(device));
+      AU_TRY(device.read_info());
     return {};
   }
 
-  auto empty_handles_are_errors() -> Result<void>
+  auto contexts_can_be_moved() -> Result<void>
   {
-    iausb::Context context;
-    iausb::Device device;
-    iausb::Connection connection;
-    const Vec<u8> data = {1};
-    AU_TRY_DISCARD(expect(iausb::list_devices(context).is_err(), "no context is an error"));
-    AU_TRY_DISCARD(expect(iausb::find_device(context, "", "").is_err(), "no context is an error"));
-    AU_TRY_DISCARD(expect(iausb::get_device_info(device).is_err(), "no device is an error"));
-    AU_TRY_DISCARD(expect(iausb::open_device(device, 0).is_err(), "no device is an error"));
-    AU_TRY_DISCARD(expect(iausb::write(connection, 2, data).is_err(), "no connection is an error"));
-    return expect(iausb::read(connection, 2, 1).is_err(), "no connection is an error");
+    auto first = AU_TRY(iausb::Context::create());
+    auto second = AU_TRY(iausb::Context::create());
+    second = std::move(first);
+    const auto last = std::move(second);
+    AU_TRY(last.list_devices());
+    return {};
   }
 
+  // No device has an interface with this number, and one that this program may not open gives another error.
   auto wrong_interfaces_are_errors() -> Result<void>
   {
-    AU_TRY_VAR(context, iausb::create_context());
-    AU_TRY_VAR(devices, iausb::list_devices(context));
-    constexpr u16 TOO_LARGE = 256;
+    const auto context = AU_TRY(iausb::Context::create());
+    const auto devices = AU_TRY(context.list_devices());
+    constexpr u8 NOBODY = 255;
     for (const iausb::Device &device : devices)
-      AU_TRY_DISCARD(expect(iausb::open_device(device, TOO_LARGE).is_err(), "there is no interface 256"));
+      AU_TRY(expect(device.open_connection(NOBODY).is_err(), "there is no interface 255"));
     return {};
   }
 
@@ -106,11 +103,10 @@ public:
 
     auto declare_tests() -> void override
     {
-      add_test("starts", [this]() -> bool { return finish(starts()); });
       add_test("lists", [this]() -> bool { return finish(lists()); });
       add_test("finds_nothing", [this]() -> bool { return finish(finds_nothing()); });
       add_test("devices_outlive_the_context", [this]() -> bool { return finish(devices_outlive_the_context()); });
-      add_test("empty_handles_are_errors", [this]() -> bool { return finish(empty_handles_are_errors()); });
+      add_test("contexts_can_be_moved", [this]() -> bool { return finish(contexts_can_be_moved()); });
       add_test("wrong_interfaces_are_errors", [this]() -> bool { return finish(wrong_interfaces_are_errors()); });
     }
 

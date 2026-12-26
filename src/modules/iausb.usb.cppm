@@ -137,11 +137,37 @@ private:
     return {libusb_error_name(code)};
   }
 
+  // What a caller can do something about. The text has the name that libusb gives it.
+  inline auto status_of(i32 code) -> Status
+  {
+    switch (code)
+    {
+    case LIBUSB_ERROR_INVALID_PARAM:
+      return Status::InvalidArgument;
+    case LIBUSB_ERROR_ACCESS:
+      return Status::PermissionDenied;
+    case LIBUSB_ERROR_NO_DEVICE:
+      return Status::Closed;
+    case LIBUSB_ERROR_NOT_FOUND:
+      return Status::NotFound;
+    case LIBUSB_ERROR_BUSY:
+      return Status::InvalidState;
+    case LIBUSB_ERROR_TIMEOUT:
+      return Status::Timeout;
+    case LIBUSB_ERROR_NO_MEM:
+      return Status::OutOfMemory;
+    case LIBUSB_ERROR_NOT_SUPPORTED:
+      return Status::Unsupported;
+    default:
+      return Status::IoError;
+    }
+  }
+
   AU_TRUSTED("the context is owned from the moment that it exists") inline auto init() -> Result<ContextPtr>
   {
     libusb_context *made = nullptr;
     if (const int code = libusb_init_context(&made, nullptr, 0); code != 0)
-      return fail("libusb cannot start: {}", name_of(code));
+      return fail(status_of(code), "libusb cannot start: {}", name_of(code));
     return ContextPtr(made);
   }
 
@@ -150,11 +176,12 @@ private:
   inline auto list(const ContextPtr &context) -> Result<Vec<DevicePtr>>
   {
     if (!context)
-      return fail("the USB context is empty");
+      return fail(Status::InvalidState, "the USB context is empty");
     libusb_device **all = nullptr;
     const ssize_t count = libusb_get_device_list(context.get(), &all);
     if (count < 0)
-      return fail("libusb cannot list the devices: {}", name_of(static_cast<i32>(count)));
+      return fail(status_of(static_cast<i32>(count)), "libusb cannot list the devices: {}",
+                  name_of(static_cast<i32>(count)));
     Vec<DevicePtr> devices;
     devices.reserve(static_cast<usize>(count));
     for (ssize_t i = 0; i < count; ++i)
@@ -166,10 +193,10 @@ private:
   AU_TRUSTED("checks that there is a device") inline auto describe(const DevicePtr &device) -> Result<Descriptor>
   {
     if (!device)
-      return fail("the USB device is empty");
+      return fail(Status::InvalidState, "the USB device is empty");
     libusb_device_descriptor d{};
     if (const int code = libusb_get_device_descriptor(device.get(), &d); code != 0)
-      return fail("libusb cannot read the device descriptor: {}", name_of(code));
+      return fail(status_of(code), "libusb cannot read the device descriptor: {}", name_of(code));
     return Descriptor{
         .bus = libusb_get_bus_number(device.get()),
         .address = libusb_get_device_address(device.get()),
@@ -186,10 +213,10 @@ private:
   inline auto open(const DevicePtr &device) -> Result<OpenPtr>
   {
     if (!device)
-      return fail("the USB device is empty");
+      return fail(Status::InvalidState, "the USB device is empty");
     libusb_device_handle *made = nullptr;
     if (const int code = libusb_open(device.get(), &made); code != 0)
-      return fail("libusb cannot open the device: {}", name_of(code));
+      return fail(status_of(code), "libusb cannot open the device: {}", name_of(code));
     return OpenPtr(made);
   }
 
@@ -212,11 +239,11 @@ private:
   AU_TRUSTED("checks that it is open") inline auto claim(const OpenPtr &open, u8 interface) -> Result<void>
   {
     if (!open)
-      return fail("the USB device is not open");
+      return fail(Status::InvalidState, "the USB device is not open");
     // Only Linux has this. Elsewhere, claiming says if it is a problem.
     libusb_set_auto_detach_kernel_driver(open.get(), 1);
     if (const int code = libusb_claim_interface(open.get(), interface); code != 0)
-      return fail("libusb cannot claim interface {}: {}", static_cast<u32>(interface), name_of(code));
+      return fail(status_of(code), "libusb cannot claim interface {}: {}", static_cast<u32>(interface), name_of(code));
     return {};
   }
 
@@ -234,9 +261,9 @@ private:
   inline auto send(const OpenPtr &open, u8 endpoint, Span<const u8> data, u32 timeout_ms) -> Result<Transferred>
   {
     if (!open)
-      return fail("the USB device is not open");
+      return fail(Status::InvalidState, "the USB device is not open");
     if ((endpoint & LIBUSB_ENDPOINT_IN) != 0)
-      return fail("endpoint {} only sends to the computer", static_cast<u32>(endpoint));
+      return fail(Status::InvalidArgument, "endpoint {:#04x} only sends to the computer", endpoint);
     const int size = data.size() > INT_MAX ? INT_MAX : static_cast<int>(data.size());
     int done = 0;
     const int code = libusb_bulk_transfer(open.get(), endpoint, const_cast<u8 *>(data.data()), size, &done, timeout_ms);
@@ -248,9 +275,9 @@ private:
   inline auto receive(const OpenPtr &open, u8 endpoint, Span<u8> into, u32 timeout_ms) -> Result<Transferred>
   {
     if (!open)
-      return fail("the USB device is not open");
+      return fail(Status::InvalidState, "the USB device is not open");
     if ((endpoint & LIBUSB_ENDPOINT_IN) == 0)
-      return fail("endpoint {} only receives from the computer", static_cast<u32>(endpoint));
+      return fail(Status::InvalidArgument, "endpoint {:#04x} only receives from the computer", endpoint);
     const int size = into.size() > INT_MAX ? INT_MAX : static_cast<int>(into.size());
     int done = 0;
     const int code = libusb_bulk_transfer(open.get(), endpoint, into.data(), size, &done, timeout_ms);

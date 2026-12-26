@@ -49,15 +49,6 @@
       "cacheVariables": {
         "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/libauxid/cmake/toolchains/wasm32-emscripten-clang.cmake"
       }
-    },
-    {
-      "name": "iausb-x64-windows-mingw-gcc",
-      "displayName": "iausb Windows x64 (MinGW GCC Cross)",
-      "inherits": "x64-windows-mingw-gcc",
-      "binaryDir": "${sourceDir}/out/build/${presetName}",
-      "cacheVariables": {
-        "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/libauxid/cmake/toolchains/x64-windows-mingw-gcc.cmake"
-      }
     }
   ],
   "buildPresets": [
@@ -80,10 +71,6 @@
     {
       "name": "iausb-wasm32-emscripten",
       "configurePreset": "iausb-wasm32-emscripten"
-    },
-    {
-      "name": "iausb-x64-windows-mingw-gcc",
-      "configurePreset": "iausb-x64-windows-mingw-gcc"
     }
   ],
   "testPresets": [

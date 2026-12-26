@@ -31,6 +31,8 @@ auxid_setup_project()
 
 option(iausb_BUILD_TESTS "Build unit tests" ${iausb_IS_TOP_LEVEL})
 
+option(iausb_BUILD_SHARED_C "Build the C API as a shared library, for programs of any compiler" ${iausb_IS_TOP_LEVEL})
+
 include(cmake/find_deps.cmake)
 
 add_subdirectory(src)
